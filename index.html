@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Day Timer" />
+  <title>Day Timer — Fede</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: #08080f; overflow: hidden; }
+    body {
+      font-family: 'DM Mono','Fira Mono','Courier New',monospace;
+      color: #e8e4dc;
+      display: flex; flex-direction: column;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* ── HEADER ── */
+    #header { padding:18px 20px 14px; border-bottom:1px solid #141420; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-shrink:0; }
+    #date-label { font-size:12px; letter-spacing:0.18em; color:#3a3a54; text-transform:uppercase; margin-bottom:4px; }
+    #clock { font-size:36px; color:#f0ece4; line-height:1; font-family:Georgia,serif; }
+    #chip { text-align:right; background:#0f0f1d; border-radius:12px; padding:10px 14px; max-width:200px; min-width:130px; transition:box-shadow 0.5s,border-color 0.5s; border:1px solid transparent; }
+    #chip-label { font-size:10px; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:3px; opacity:0.85; }
+    #chip-name  { font-size:13px; line-height:1.35; font-family:Georgia,serif; }
+    #chip-meta  { font-size:10px; color:#3a3052; margin-top:3px; }
+
+    /* ── LEGEND ── */
+    #legend { display:flex; gap:12px; padding:9px 20px; border-bottom:1px solid #0e0e1c; flex-wrap:wrap; flex-shrink:0; }
+    .leg-item { display:flex; align-items:center; gap:5px; }
+    .leg-dot  { width:7px; height:7px; border-radius:50%; }
+    .leg-txt  { font-size:11px; color:#3a3a54; letter-spacing:0.07em; }
+
+    /* ── STATUS BAR ── */
+    #status-bar { font-size:11px; color:#3a3a54; padding:5px 20px; letter-spacing:0.08em; flex-shrink:0; min-height:22px; }
+    #status-bar.error { color:#ff5555; }
+    #status-bar.ok    { color:#3a3a54; }
+
+    /* ── TASKS ── */
+    #task-list { flex:1; overflow-y:auto; padding:10px 20px 20px; -webkit-overflow-scrolling:touch; }
+    .task { margin-bottom:6px; border-radius:10px; border:1px solid transparent; position:relative; overflow:hidden; transition:all 0.4s ease; }
+    .task-inner { display:flex; align-items:center; gap:10px; position:relative; }
+    .task-dot   { width:8px; height:8px; border-radius:50%; flex-shrink:0; transition:all 0.4s; }
+    .task-time  { font-size:11px; letter-spacing:0.04em; flex-shrink:0; width:88px; }
+    .task-label { flex:1; line-height:1.25; transition:color 0.4s; }
+    .task-right { font-size:12px; flex-shrink:0; }
+    .task-bar-wrap { margin-top:8px; }
+    .task-bar-bg   { height:3px; background:#161628; border-radius:2px; overflow:hidden; }
+    .task-bar-fill { height:100%; border-radius:2px; transition:width 1s linear; }
+    .task-bar-meta { display:flex; justify-content:space-between; margin-top:4px; font-size:10px; color:#2a2a3c; }
+    .sweep { position:absolute; left:0; top:0; bottom:0; border-radius:10px; pointer-events:none; transition:width 1s linear; }
+    .done-op { opacity:0.32; }
+
+    /* ── FOOTER ── */
+    #footer { padding:10px 20px 14px; border-top:1px solid #0e0e1c; background:#050510; flex-shrink:0; }
+    #footer-meta { display:flex; justify-content:space-between; font-size:11px; color:#252535; margin-bottom:6px; letter-spacing:0.07em; }
+    #footer-meta .mid { color:#3a3052; }
+    #day-bar-bg   { height:4px; background:#101022; border-radius:2px; overflow:hidden; }
+    #day-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,#7a40d8,#aa72ff,#00d26a,#38b6ff,#8b52f0); transition:width 1s linear; }
+
+    s { text-decoration-color:#1e1e2e; }
+
+    /* ── LOADING ── */
+    #loading { display:flex; align-items:center; justify-content:center; flex:1; flex-direction:column; gap:12px; color:#3a3a54; font-size:13px; }
+    .spinner { width:28px; height:28px; border:2px solid #1e1e2e; border-top-color:#aa72ff; border-radius:50%; animation:spin 0.8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <div id="date-label">Cargando…</div>
+    <div id="clock" style="font-family:Georgia,serif;font-size:36px;color:#f0ece4;line-height:1">--:--:--</div>
+  </div>
+  <div id="chip">
+    <div id="chip-label"></div>
+    <div id="chip-name" style="font-family:Georgia,serif"></div>
+    <div id="chip-meta"></div>
+  </div>
+</div>
+
+<div id="legend">
+  <div class="leg-item"><div class="leg-dot" style="background:#aa72ff;box-shadow:0 0 6px #aa72ff"></div><span class="leg-txt">Rutina</span></div>
+  <div class="leg-item"><div class="leg-dot" style="background:#00d26a;box-shadow:0 0 6px #00d26a"></div><span class="leg-txt">Día</span></div>
+  <div class="leg-item"><div class="leg-dot" style="background:#38b6ff;box-shadow:0 0 6px #38b6ff"></div><span class="leg-txt">Tarde</span></div>
+  <div class="leg-item"><div class="leg-dot" style="background:#8b52f0;box-shadow:0 0 6px #8b52f0"></div><span class="leg-txt">Noche</span></div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ff3b3b;box-shadow:0 0 6px #ff3b3b"></div><span class="leg-txt">Últimos 2 min</span></div>
+</div>
+
+<div id="status-bar">⟳ Conectando con Google Calendar…</div>
+
+<div id="task-list"><div id="loading"><div class="spinner"></div><span>Cargando tareas…</span></div></div>
+
+<div id="footer">
+  <div id="footer-meta">
+    <span id="day-start">--:--</span>
+    <span class="mid" id="done-count">— / — completadas</span>
+    <span id="day-end">--:--</span>
+  </div>
+  <div id="day-bar-bg"><div id="day-bar-fill" style="width:0%"></div></div>
+</div>
+
+<script>
+// ── PEGA AQUÍ TU URL de Apps Script ──────────────────────────
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxgn3bwCXiH2YpT0KUaD0JziBOI-rYDDYqOM-HJaROzQ7LsVdvcXWYMQ7C_BF0-zxh_/exec";
+// ─────────────────────────────────────────────────────────────
+
+const CAT = {
+  rutina: { color:"#aa72ff", bar:"linear-gradient(90deg,#7a40d8,#cc94ff)", bg:"rgba(170,114,255,0.09)", glow:"rgba(170,114,255,0.32)" },
+  dia:    { color:"#00d26a", bar:"linear-gradient(90deg,#009940,#00ff85)", bg:"rgba(0,210,106,0.07)",   glow:"rgba(0,210,106,0.32)"   },
+  tarde:  { color:"#38b6ff", bar:"linear-gradient(90deg,#0070c0,#38b6ff)", bg:"rgba(56,182,255,0.07)",  glow:"rgba(56,182,255,0.32)"  },
+  noche:  { color:"#8b52f0", bar:"linear-gradient(90deg,#4c1d95,#8b52f0)", bg:"rgba(139,82,240,0.08)",  glow:"rgba(139,82,240,0.32)"  },
+};
+const URG = { color:"#ff3b3b", bar:"linear-gradient(90deg,#b91c1c,#ff3b3b)", bg:"rgba(255,59,59,0.09)", glow:"rgba(255,59,59,0.42)" };
+
+let TASKS    = [];
+let lastDate = "";
+let lastFetch = 0;
+const FETCH_INTERVAL = 5 * 60 * 1000; // re-fetch cada 5 minutos
+
+function toMin(t){ const [h,m]=t.split(":").map(Number); return h*60+m; }
+function fmtLeft(m){
+  if(m<=0) return "0 min";
+  if(m<60) return `${Math.ceil(m)} min`;
+  const h=Math.floor(m/60), mm=Math.ceil(m%60);
+  return mm?`${h}h ${mm}m`:`${h}h`;
+}
+
+// ── Fetch tareas desde Apps Script ───────────────────────────
+async function fetchTasks() {
+  if(APPS_SCRIPT_URL === "PEGAR_URL_AQUI") {
+    setStatus("⚠ Pega tu URL de Apps Script en el HTML", true);
+    return;
+  }
+  try {
+    const res  = await fetch(APPS_SCRIPT_URL);
+    const data = await res.json();
+    TASKS      = data.tasks || [];
+    lastFetch  = Date.now();
+
+    // Calcular day start/end dinámicamente
+    if(TASKS.length){
+      document.getElementById("day-start").textContent = TASKS[0].start;
+      document.getElementById("day-end").textContent   = TASKS[TASKS.length-1].end;
+    }
+    setStatus("✓ Actualizado desde Google Calendar", false);
+    setTimeout(()=>setStatus("",false), 3000);
+  } catch(err) {
+    setStatus("⚠ Sin conexión — mostrando última versión", true);
+  }
+}
+
+function setStatus(msg, isError){
+  const el = document.getElementById("status-bar");
+  el.textContent = msg;
+  el.className   = isError ? "error" : "ok";
+}
+
+// ── Render ───────────────────────────────────────────────────
+function render(){
+  const now  = new Date();
+  const cur  = now.getHours()*60 + now.getMinutes() + now.getSeconds()/60;
+  const todayStr = now.toISOString().slice(0,10);
+
+  // Re-fetch si cambió el día o pasaron 5 min
+  if(todayStr !== lastDate || Date.now()-lastFetch > FETCH_INTERVAL){
+    lastDate = todayStr;
+    fetchTasks();
+  }
+
+  // Clock
+  document.getElementById("clock").textContent =
+    now.toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+  // Date label
+  document.getElementById("date-label").textContent =
+    now.toLocaleDateString("es-PE",{weekday:"short",day:"numeric",month:"long",year:"numeric"}).replace(/^\w/,c=>c.toUpperCase());
+
+  if(!TASKS.length) return;
+
+  const status   = t => cur<toMin(t.start)?"up":cur>=toMin(t.end)?"done":"active";
+  const pct      = t => { const s=toMin(t.start),e=toMin(t.end); return cur<=s?0:cur>=e?100:Math.round((cur-s)/(e-s)*100); };
+  const isUrgent = t => cur>=toMin(t.end)-2 && cur<toMin(t.end);
+  const theme    = t => isUrgent(t)?URG:(CAT[t.cat]||CAT.dia);
+
+  const active   = TASKS.find(t=>status(t)==="active");
+  const next     = TASKS.find(t=>status(t)==="up");
+  const done     = TASKS.filter(t=>status(t)==="done");
+  const upcoming = TASKS.filter(t=>status(t)==="up");
+  const display  = [...done.slice(-2),...(active?[active]:[]),...upcoming.slice(0,5)];
+
+  // Done count
+  document.getElementById("done-count").textContent = `${done.length} / ${TASKS.length} completadas`;
+
+  // Day bar
+  const first = toMin(TASKS[0].start);
+  const last  = toMin(TASKS[TASKS.length-1].end);
+  const dayPct = Math.min(100,Math.max(0,((cur-first)/(last-first))*100));
+  document.getElementById("day-bar-fill").style.width = dayPct+"%";
+
+  // Chip
+  const chip = document.getElementById("chip");
+  const hTask = active||next;
+  if(hTask){
+    const th  = active?theme(active):CAT[next.cat]||CAT.dia;
+    const urg = active&&isUrgent(active);
+    chip.style.border     = `1px solid ${th.color}44`;
+    chip.style.boxShadow  = urg?`0 0 20px ${th.glow}`:"none";
+    chip.style.display    = "";
+    document.getElementById("chip-label").style.color   = th.color;
+    document.getElementById("chip-label").textContent   = active?(urg?"⚠ cerrando":"ahora"):"próximo";
+    document.getElementById("chip-name").style.color    = active?th.color:"#8a8aaa";
+    document.getElementById("chip-name").textContent    = hTask.label;
+    document.getElementById("chip-meta").textContent    = active
+      ?`termina ${hTask.end} · ${fmtLeft(toMin(hTask.end)-cur)}`
+      :`en ${fmtLeft(toMin(hTask.start)-cur)}`;
+  } else {
+    chip.style.display = "none";
+  }
+
+  // Task list
+  const list = document.getElementById("task-list");
+  list.innerHTML = "";
+
+  if(!active&&!next){
+    const el=document.createElement("div");
+    el.style.cssText="text-align:center;padding:48px 0;color:#252535;font-size:14px;font-family:Georgia,serif";
+    el.textContent="Día completado 🌙";
+    list.appendChild(el); return;
+  }
+
+  display.forEach(task=>{
+    const st  = status(task);
+    const act = st==="active";
+    const don = st==="done";
+    const urg = act&&isUrgent(task);
+    const th  = urg?URG:(CAT[task.cat]||CAT.dia);
+    const p   = pct(task);
+    const dur = toMin(task.end)-toMin(task.start);
+
+    const wrap=document.createElement("div");
+    wrap.className="task"+(don?" done-op":"");
+    wrap.style.padding    = act?"14px 16px":"9px 16px";
+    wrap.style.background = act?th.bg:"transparent";
+    wrap.style.border     = act?`1px solid ${th.color}30`:"1px solid transparent";
+    wrap.style.boxShadow  = urg?`0 0 24px ${URG.glow}`:"none";
+
+    if(act){
+      const sw=document.createElement("div");
+      sw.className="sweep";
+      sw.style.cssText=`width:${p}%;background:linear-gradient(90deg,${th.color}10,${th.color}03)`;
+      wrap.appendChild(sw);
+    }
+
+    const inner=document.createElement("div"); inner.className="task-inner";
+
+    const dot=document.createElement("div"); dot.className="task-dot";
+    dot.style.background=don?"#1e1e2e":act?th.color:"#252538";
+    dot.style.boxShadow=act?`0 0 8px ${th.color}`:"none";
+
+    const time=document.createElement("div"); time.className="task-time";
+    time.style.color=don?"#222230":act?`${th.color}88`:"#32324a";
+    time.textContent=`${task.start}–${task.end}`;
+
+    const lbl=document.createElement("div"); lbl.className="task-label";
+    lbl.style.fontSize   = act?"17px":"15px";
+    lbl.style.fontWeight = act?"700":"400";
+    lbl.style.fontFamily = act?"Georgia,serif":"'DM Mono','Courier New',monospace";
+    lbl.style.color      = don?"#222230":act?(urg?"#ff8080":th.color):"#6a6a84";
+    if(don){ const s=document.createElement("s"); s.textContent=task.label; lbl.appendChild(s); }
+    else lbl.textContent=task.label;
+
+    const right=document.createElement("div"); right.className="task-right";
+    right.style.color=don?"#1e1e2e":act?th.color:"#252538";
+    right.textContent=act?fmtLeft(toMin(task.end)-cur):don?"✓":`${dur}m`;
+
+    inner.append(dot,time,lbl,right);
+    wrap.appendChild(inner);
+
+    if(act){
+      const bw=document.createElement("div"); bw.className="task-bar-wrap";
+      const bg=document.createElement("div"); bg.className="task-bar-bg";
+      const bf=document.createElement("div"); bf.className="task-bar-fill";
+      bf.style.width=`${p}%`; bf.style.background=th.bar;
+      bf.style.boxShadow=urg?`0 0 7px ${URG.color}`:"none";
+      bg.appendChild(bf);
+      const bm=document.createElement("div"); bm.className="task-bar-meta";
+      bm.innerHTML=`<span>${task.start}</span><span style="color:${th.color}">${p}%</span><span>${task.end}</span>`;
+      bw.append(bg,bm); wrap.appendChild(bw);
+    }
+    list.appendChild(wrap);
+  });
+}
+
+render();
+setInterval(render, 1000);
+</script>
+</body>
+</html>
